@@ -78,14 +78,15 @@ uv pip install --python .venv-transcribe2\Scripts\python.exe "transformers[audio
 
 ```powershell
 # 2B（既定）。重みは初回に Hugging Face から取得される（約4.3GB）
-.venv-transcribe2\Scripts\python.exe scripts\run_cohere.py <音声ファイル> --outdir data\outputs
+.venv-transcribe2\Scripts\python.exe scripts\run_cohere.py 録音.wav --outdir data\outputs
 
 # Nano（約0.9GB）
-.venv-transcribe2\Scripts\python.exe scripts\run_cohere.py <音声ファイル> --config cohere2nano --outdir data\outputs
+.venv-transcribe2\Scripts\python.exe scripts\run_cohere.py 録音.wav --config cohere2nano --outdir data\outputs
 ```
 
-`data\outputs\<音声名>__cohere2__run1.txt` などができる（Nano は `cohere2nano`）。
-比べる相手の Whisper は、本体の環境で `uv run python scripts/run_whisper.py <音声ファイル> --outdir data\outputs`。
+`録音.wav` は自分の音声ファイルに置き換える（名前に空白があれば `"..."` で囲む）。
+`data\outputs\録音__cohere2__run1.txt` などができる（Nano は `cohere2nano`）。
+比べる相手の Whisper は、本体の環境で `uv run python scripts/run_whisper.py 録音.wav --outdir data\outputs`。
 
 | オプション | 意味 |
 |---|---|
@@ -100,7 +101,7 @@ uv pip install --python .venv-transcribe2\Scripts\python.exe "transformers[audio
 （正規化は下の「CER の正規化について」）。
 
 ```powershell
-.venv-transcribe2\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from cer import cer; print(cer(open(sys.argv[1], encoding='utf-8').read(), open(sys.argv[2], encoding='utf-8').read()))" 正解.txt data\outputs\<音声名>__cohere2__run1.txt
+.venv-transcribe2\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from cer import cer; print(cer(open(sys.argv[1], encoding='utf-8').read(), open(sys.argv[2], encoding='utf-8').read()))" 正解.txt data\outputs\録音__cohere2__run1.txt
 ```
 
 ### 気をつけること

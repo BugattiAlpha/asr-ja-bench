@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -19,19 +20,38 @@ HOME_PATH = re.compile(
     r"(?!username\b|<|\{|%|\$)[^\\/\s\"'`]+"
 )
 
-TARGETS = ["scripts", "tests"]
-TOP_FILES = ["README.md", "main.py", "pyproject.toml"]
+TEXT_EXT = (".py", ".md", ".toml", ".json", ".txt", ".srt", ".yml", ".yaml", ".ini", ".cfg")
+# git が使えないときだけ見る場所（コードと文書・生成して追跡している manifest）
+FALLBACK_DIRS = ["scripts", "tests", "data/testset", "claudedocs", ".github"]
+FALLBACK_TOP = ["README.md", "main.py", "pyproject.toml", "pytest.ini"]
+
+
+def _tracked_files():
+    """git が追跡しているファイル（公開されるもの）を返す。git が使えなければ None。
+
+    data/testset/manifest.json のように、スクリプトが書き出して追跡しているファイルも対象にする
+    （--outdir に絶対パスを渡して生成すると、そのパスが manifest に入るため）。
+    """
+    try:
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return [os.path.join(ROOT, p) for p in out.decode("utf-8").split("\0") if p]
 
 
 def _files():
-    for d in TARGETS:
+    tracked = _tracked_files()
+    if tracked is not None:
+        yield from (p for p in tracked if p.endswith(TEXT_EXT) and os.path.exists(p))
+        return
+    for d in FALLBACK_DIRS:
         for dirpath, _, names in os.walk(os.path.join(ROOT, d)):
             if "__pycache__" in dirpath:
                 continue
             for n in names:
-                if n.endswith((".py", ".md", ".toml", ".json", ".txt")):
+                if n.endswith(TEXT_EXT):
                     yield os.path.join(dirpath, n)
-    for n in TOP_FILES:
+    for n in FALLBACK_TOP:
         p = os.path.join(ROOT, n)
         if os.path.exists(p):
             yield p
@@ -43,6 +63,12 @@ def test_pattern_catches_the_shapes_it_should():
     ok = [r"C:\Users\username\x", "/home/username/x", r"%USERPROFILE%\x", "~/x", "data/users.json"]
     assert all(HOME_PATH.search(s) for s in bad)
     assert not any(HOME_PATH.search(s) for s in ok)
+
+
+def test_tracked_manifest_is_inspected():
+    files = {os.path.relpath(p, ROOT).replace(os.sep, "/") for p in _files()}
+    assert "data/testset/manifest.json" in files
+    assert "scripts/make_test_audio.py" in files
 
 
 def test_no_home_paths_in_repository_files():
