@@ -38,6 +38,9 @@ LABELS = {
     "whisper": "faster-whisper large-v3",
     "turbo": "faster-whisper large-v3-turbo",
     "kotoba": "kotoba-whisper-v2.0-faster",
+    "cohere2": "cohere-transcribe-2.0（BF16）",
+    "cohere2-fp16": "cohere-transcribe-2.0（FP16）",
+    "cohere2nano": "cohere-transcribe-2.0-nano（BF16）",
 }
 
 PARAMS = {  # 公称パラメータ数（速度差の解釈用）
@@ -45,6 +48,9 @@ PARAMS = {  # 公称パラメータ数（速度差の解釈用）
     "whisper": "1.55B",
     "turbo": "0.81B",
     "kotoba": "0.76B",
+    "cohere2": "2B",
+    "cohere2-fp16": "2B",
+    "cohere2nano": "450M",
 }
 
 

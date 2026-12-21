@@ -124,14 +124,16 @@ def main() -> int:
 
     # --- 表 ---
     present = [c for c in configs if any(c in row for row in report.values())]
-    head = "".join(f"{c[:10]:>11}" for c in present)
+    # 列の幅は一番長い設定名に合わせる（名前を切ると cohere2nano と cohere2nano-beam5 が同じ表示になる）
+    w = max(11, max((len(c) for c in present), default=0) + 2)
+    head = "".join(f"{c:>{w}}" for c in present)
     print(f"\n{'録音':<24}{'参照字':>7}{head}    最良（誤り文字数）")
-    print("-" * (34 + 11 * len(present) + 22))
+    print("-" * (34 + w * len(present) + 22))
 
     for name, row in report.items():
         ref_chars = next(iter(row.values()))["ref_chars"]
         cells = "".join(
-            f"{row[c]['cer']:>11.3f}" if c in row else f"{'-':>11}" for c in present
+            f"{row[c]['cer']:>{w}.3f}" if c in row else f"{'-':>{w}}" for c in present
         )
         scored = {c: row[c]["errors"] for c in present if c in row}
         fewest = min(scored.values())
@@ -146,12 +148,12 @@ def main() -> int:
         print(f"{LABELS[name]:<24}{ref_chars:>7}{cells}    {verdict}（{fewest}字）")
 
     # --- 誤り文字数（CERの分子そのもの） ---
-    print(f"\n{'録音':<24}{'参照字':>7}" + "".join(f"{c[:10]:>11}" for c in present) + "   ← 誤り文字数")
-    print("-" * (34 + 11 * len(present) + 18))
+    print(f"\n{'録音':<24}{'参照字':>7}" + "".join(f"{c:>{w}}" for c in present) + "   ← 誤り文字数")
+    print("-" * (34 + w * len(present) + 18))
     for name, row in report.items():
         ref_chars = next(iter(row.values()))["ref_chars"]
         cells = "".join(
-            f"{row[c]['errors']:>11}" if c in row else f"{'-':>11}" for c in present
+            f"{row[c]['errors']:>{w}}" if c in row else f"{'-':>{w}}" for c in present
         )
         print(f"{LABELS[name]:<24}{ref_chars:>7}{cells}")
 
@@ -162,8 +164,13 @@ def main() -> int:
         for c in present
         if c in row and not row[c]["runs_identical"]
     ]
+    # 回数は設定ごとに違いうる（beam5 は各録音1回だけ流した）ので、決め打ちの「3回」と書かない
+    counts = sorted({row[c]["runs"] for row in report.values() for c in present if c in row})
+    single = sorted({c for row in report.values() for c in present if c in row and row[c]["runs"] < 2})
+    note = f"（各組の回数: {'・'.join(map(str, counts))}回"
+    note += f"。1回だけの設定は比べようがない: {', '.join(single)}）" if single else "）"
     print("\n実行間で出力が揺れた組み合わせ: " + (
-        "なし（全組で3回とも完全一致）" if not unstable
+        "なし" + note if not unstable
         else ", ".join(f"{n}/{c}" for n, c in unstable)
     ))
 

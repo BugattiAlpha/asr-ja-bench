@@ -42,6 +42,69 @@ uv run python scripts/compare.py
 
 読み上げ原稿がある実録音を評価する場合は `scripts/compare_mictest.py` を使う。
 
+## Cohere Transcribe 2 を測る（2026-12-21 追加）
+
+`scripts/run_cohere.py` は、Cohere の文字起こしモデル
+[Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)（2B）と
+[Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)（450M）で書き起こし、
+`run_whisper.py` と同じ形の txt / srt / json を書く。出力の形がそろっているので、
+同じ音声を両方で書き起こせば、そのまま並べて比べられる。
+
+記事: 「cohere transcribe 2.0｜日本語でWhisperと精度と速度を比べた」（bugattialpha.com）
+
+### 1. 専用の仮想環境を作る
+
+本体の環境（`uv sync`）には NeMo の依存で Transformers 4.x が入る。Transcribe 2 には
+Transformers 5.27 以上が要るので、本体は上げずに別の環境を作る。
+CUDA 版の torch を先に入れてから Transformers を入れる（PyPI の torch だと CPU 版になることがある）。
+
+```powershell
+uv venv .venv-transcribe2 --python 3.12
+uv pip install --python .venv-transcribe2\Scripts\python.exe torch torchaudio --index-url https://download.pytorch.org/whl/cu126
+uv pip install --python .venv-transcribe2\Scripts\python.exe "transformers[audio]>=5.27.0" accelerate huggingface_hub soundfile pykakasi
+```
+
+動作を確認した版: Python 3.12.13 / Transformers 5.27.1 / torch 2.14.1+cu126 / RTX 2070 SUPER（VRAM 8GB）。
+
+### 2. 書き起こす
+
+```powershell
+# 2B（既定）。重みは初回に Hugging Face から取得される（約4.3GB）
+.venv-transcribe2\Scripts\python.exe scripts\run_cohere.py <音声ファイル> --outdir data\outputs
+
+# Nano（約0.9GB）
+.venv-transcribe2\Scripts\python.exe scripts\run_cohere.py <音声ファイル> --config cohere2nano --outdir data\outputs
+```
+
+`data\outputs\<音声名>__cohere2__run1.txt` などができる（Nano は `cohere2nano`）。
+比べる相手の Whisper は、本体の環境で `uv run python scripts/run_whisper.py <音声ファイル> --outdir data\outputs`。
+
+| オプション | 意味 |
+|---|---|
+| `--config cohere2\|cohere2nano` | モデルの選択（既定 `cohere2`） |
+| `--dtype auto\|bf16\|fp16\|fp32` | 読み込む精度。`auto` は配布形式の BF16 |
+| `--num-beams 5` | ビーム探索。既定はモデルカードどおり greedy（Whisper 側の beam_size=5 とそろえるときに使う） |
+| `--runs N` / `--run-offset N` | 同じプロセスで N 回 / 出力の run 番号をずらす（速度は1プロセス1回で測る） |
+
+### 3. 正解テキストがあるなら誤りの率を出す
+
+読み上げ原稿のように正解が分かる音声なら、`scripts/cer.py` の `cer()` で文字誤り率を出せる
+（正規化は下の「CER の正規化について」）。
+
+```powershell
+.venv-transcribe2\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from cer import cer; print(cer(open(sys.argv[1], encoding='utf-8').read(), open(sys.argv[2], encoding='utf-8').read()))" 正解.txt data\outputs\<音声名>__cohere2__run1.txt
+```
+
+### 気をつけること
+
+- **triton を入れていない Windows の環境では、モデルカードの使用例のままだと読み込みで止まる。**
+  Transformers 5.27 は指定しないと Hub の高速化カーネル（liger-kernels）を読み込み、それが triton を要求する
+  （`ModuleNotFoundError: No module named 'triton'`）。`run_cohere.py` は `use_kernels=False` で読み込むので止まらない。
+- **同じ文字が長く続く出力が出ることがある。** 筆者の録音の1本では「あ」が481文字続いた。
+  使う前に、出力に同じ文字が何十も続いていないかを見る。
+- 時間はモデルの読み込みを含めず、音声ファイルを渡してから文字列ができるまでを測る（`run_whisper.py` と同じ）。
+- 35秒より長い音声は、プロセッサが静かな箇所で自動で区切ってつなぎ直す。srt は全体で1区間になる（区切りごとの時刻は出していない）。
+
 ## スクリプト
 
 | ファイル | 役割 |
@@ -49,6 +112,9 @@ uv run python scripts/compare.py
 | `scripts/make_test_audio.py` | 正解付きテスト音声の生成（`--engine irodori\|sapi`）|
 | `scripts/run_parakeet.py` | NeMo で文字起こし。txt / srt / json を出力 |
 | `scripts/run_whisper.py` | faster-whisper で文字起こし。`--vad` で VAD フィルタ |
+| `scripts/run_cohere.py` | Cohere Transcribe 2 / Nano で文字起こし（専用の仮想環境で動かす）|
+| `scripts/report_real.py` | 実録音の結果を設定ごとに集計（誤り文字数・CER・実行ごとの揺れ）|
+| `scripts/report_speed.py` | 1プロセス1回で測った時間の集計（中央値・開きの警告）|
 | `scripts/cer.py` | 日本語向けに正規化した CER |
 | `scripts/metrics.py` | 反復スコア・ウィンドウループ検出・かな正規化 |
 | `scripts/compare.py` | 合成音声セットの集計 |
@@ -83,6 +149,8 @@ uv run pytest
   / `compression_ratio_threshold=2.4`
 - NeMo 2.7.3 / `nvidia/parakeet-tdt_ctc-0.6b-ja`
 - torch 2.13.0+cu126 / torchaudio 2.11.0+cu126（2026-07-28 に cu124 / torch 2.6.0 から更新）
+- Cohere Transcribe 2 は別環境: Transformers 5.27.1 / torch 2.14.1+cu126 / greedy（モデルカードの既定）
+  / `language="ja"` / `use_kernels=False`（2026-12-21）
 
 CUDA チャンネルを上げても **CER は変わらなかった**（合成音声4条件は完全一致、実録音は
 `v2_broadcast`×turbo の1組だけが動いたが、この組は旧環境でも実行ごとに 0.2996〜0.3230 と

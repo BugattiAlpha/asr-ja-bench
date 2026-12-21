@@ -1,0 +1,314 @@
+{
+ "broadcastmic": {
+  "whisper": {
+   "cer": 0.2140077821011673,
+   "errors": 55,
+   "ref_chars": 257,
+   "hyp_chars": 265,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 4.809,
+   "rtf": 0.0327
+  },
+  "cohere2": {
+   "cer": 1.9883268482490273,
+   "errors": 511,
+   "ref_chars": 257,
+   "hyp_chars": 747,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 11.914,
+   "rtf": 0.0811
+  },
+  "cohere2-beam5": {
+   "cer": 1.9883268482490273,
+   "errors": 511,
+   "ref_chars": 257,
+   "hyp_chars": 747,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 23.485,
+   "rtf": 0.1598
+  },
+  "cohere2nano": {
+   "cer": 2.0116731517509727,
+   "errors": 517,
+   "ref_chars": 257,
+   "hyp_chars": 702,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 5.531,
+   "rtf": 0.0376
+  },
+  "cohere2nano-beam5": {
+   "cer": 0.2140077821011673,
+   "errors": 55,
+   "ref_chars": 257,
+   "hyp_chars": 257,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 2.563,
+   "rtf": 0.0174
+  }
+ },
+ "chatmic": {
+  "whisper": {
+   "cer": 0.17120622568093385,
+   "errors": 44,
+   "ref_chars": 257,
+   "hyp_chars": 252,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 4.889,
+   "rtf": 0.0333
+  },
+  "cohere2": {
+   "cer": 0.07392996108949416,
+   "errors": 19,
+   "ref_chars": 257,
+   "hyp_chars": 249,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 3.21,
+   "rtf": 0.0218
+  },
+  "cohere2-beam5": {
+   "cer": 0.07782101167315175,
+   "errors": 20,
+   "ref_chars": 257,
+   "hyp_chars": 249,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 4.99,
+   "rtf": 0.0339
+  },
+  "cohere2nano": {
+   "cer": 0.07003891050583658,
+   "errors": 18,
+   "ref_chars": 257,
+   "hyp_chars": 248,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 1.08,
+   "rtf": 0.0073
+  },
+  "cohere2nano-beam5": {
+   "cer": 0.07003891050583658,
+   "errors": 18,
+   "ref_chars": 257,
+   "hyp_chars": 248,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 11.679,
+   "rtf": 0.0794
+  }
+ },
+ "v2_chatmic": {
+  "whisper": {
+   "cer": 0.0933852140077821,
+   "errors": 24,
+   "ref_chars": 257,
+   "hyp_chars": 261,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 4.888,
+   "rtf": 0.0361
+  },
+  "cohere2": {
+   "cer": 0.1245136186770428,
+   "errors": 32,
+   "ref_chars": 257,
+   "hyp_chars": 254,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 3.377,
+   "rtf": 0.025
+  },
+  "cohere2-beam5": {
+   "cer": 0.1245136186770428,
+   "errors": 32,
+   "ref_chars": 257,
+   "hyp_chars": 255,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 5.622,
+   "rtf": 0.0415
+  },
+  "cohere2nano": {
+   "cer": 0.058365758754863814,
+   "errors": 15,
+   "ref_chars": 257,
+   "hyp_chars": 247,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 1.135,
+   "rtf": 0.0084
+  },
+  "cohere2nano-beam5": {
+   "cer": 0.054474708171206226,
+   "errors": 14,
+   "ref_chars": 257,
+   "hyp_chars": 247,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 6.703,
+   "rtf": 0.0495
+  }
+ },
+ "v2_broadcast": {
+  "whisper": {
+   "cer": 0.3463035019455253,
+   "errors": 89,
+   "ref_chars": 257,
+   "hyp_chars": 245,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 4.341,
+   "rtf": 0.0372
+  },
+  "cohere2": {
+   "cer": 0.25680933852140075,
+   "errors": 66,
+   "ref_chars": 257,
+   "hyp_chars": 213,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 3.278,
+   "rtf": 0.0281
+  },
+  "cohere2-beam5": {
+   "cer": 0.23346303501945526,
+   "errors": 60,
+   "ref_chars": 257,
+   "hyp_chars": 209,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 14.086,
+   "rtf": 0.1206
+  },
+  "cohere2nano": {
+   "cer": 2.2023346303501947,
+   "errors": 566,
+   "ref_chars": 257,
+   "hyp_chars": 707,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 5.467,
+   "rtf": 0.0468
+  },
+  "cohere2nano-beam5": {
+   "cer": 1.1828793774319066,
+   "errors": 304,
+   "ref_chars": 257,
+   "hyp_chars": 445,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 6.109,
+   "rtf": 0.0523
+  }
+ },
+ "ai_chatmic": {
+  "whisper": {
+   "cer": 0.055162659123055166,
+   "errors": 39,
+   "ref_chars": 707,
+   "hyp_chars": 691,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 7.292,
+   "rtf": 0.0668
+  },
+  "cohere2": {
+   "cer": 0.055162659123055166,
+   "errors": 39,
+   "ref_chars": 707,
+   "hyp_chars": 691,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 4.625,
+   "rtf": 0.0424
+  },
+  "cohere2-beam5": {
+   "cer": 0.04384724186704385,
+   "errors": 31,
+   "ref_chars": 707,
+   "hyp_chars": 697,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 8.242,
+   "rtf": 0.0755
+  },
+  "cohere2nano": {
+   "cer": 0.07496463932107496,
+   "errors": 53,
+   "ref_chars": 707,
+   "hyp_chars": 691,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 2.015,
+   "rtf": 0.0185
+  },
+  "cohere2nano-beam5": {
+   "cer": 0.07496463932107496,
+   "errors": 53,
+   "ref_chars": 707,
+   "hyp_chars": 690,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 3.875,
+   "rtf": 0.0355
+  }
+ },
+ "ai_broadcast": {
+  "whisper": {
+   "cer": 0.05799151343705799,
+   "errors": 41,
+   "ref_chars": 707,
+   "hyp_chars": 694,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 7.312,
+   "rtf": 0.0673
+  },
+  "cohere2": {
+   "cer": 0.04526166902404526,
+   "errors": 32,
+   "ref_chars": 707,
+   "hyp_chars": 698,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 4.656,
+   "rtf": 0.0429
+  },
+  "cohere2-beam5": {
+   "cer": 0.04526166902404526,
+   "errors": 32,
+   "ref_chars": 707,
+   "hyp_chars": 698,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 8.412,
+   "rtf": 0.0775
+  },
+  "cohere2nano": {
+   "cer": 0.07779349363507779,
+   "errors": 55,
+   "ref_chars": 707,
+   "hyp_chars": 691,
+   "runs": 3,
+   "runs_identical": true,
+   "elapsed_sec": 1.996,
+   "rtf": 0.0184
+  },
+  "cohere2nano-beam5": {
+   "cer": 0.07779349363507779,
+   "errors": 55,
+   "ref_chars": 707,
+   "hyp_chars": 691,
+   "runs": 1,
+   "runs_identical": true,
+   "elapsed_sec": 3.889,
+   "rtf": 0.0358
+  }
+ }
+}

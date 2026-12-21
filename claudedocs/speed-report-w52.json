@@ -1,0 +1,77 @@
+{
+ "whisper": {
+  "model": "large-v3",
+  "audio_sec": 109.204,
+  "runs": [
+   7.424,
+   10.243,
+   9.93,
+   10.063,
+   9.648
+  ],
+  "median_sec": 9.93,
+  "rtf": 0.0909,
+  "speedup_vs_realtime": 11.0,
+  "chars": 573
+ },
+ "turbo": {
+  "model": "large-v3-turbo",
+  "audio_sec": 109.204,
+  "runs": [
+   2.942,
+   3.308,
+   3.358,
+   3.335,
+   3.341
+  ],
+  "median_sec": 3.335,
+  "rtf": 0.0305,
+  "speedup_vs_realtime": 32.7,
+  "chars": 567
+ },
+ "cohere2": {
+  "model": "CohereLabs/cohere-transcribe-2.0",
+  "audio_sec": 109.204,
+  "runs": [
+   4.761,
+   4.906,
+   4.777,
+   4.761,
+   4.747
+  ],
+  "median_sec": 4.761,
+  "rtf": 0.0436,
+  "speedup_vs_realtime": 22.9,
+  "chars": 598
+ },
+ "cohere2-fp16": {
+  "model": "CohereLabs/cohere-transcribe-2.0",
+  "audio_sec": 109.204,
+  "runs": [
+   5.723,
+   5.918,
+   5.742,
+   5.753,
+   5.669
+  ],
+  "median_sec": 5.742,
+  "rtf": 0.0526,
+  "speedup_vs_realtime": 19.0,
+  "chars": 598
+ },
+ "cohere2nano": {
+  "model": "CohereLabs/cohere-transcribe-2.0-nano",
+  "audio_sec": 109.204,
+  "runs": [
+   2.198,
+   2.296,
+   2.243,
+   2.19,
+   2.226
+  ],
+  "median_sec": 2.226,
+  "rtf": 0.0204,
+  "speedup_vs_realtime": 49.1,
+  "chars": 579
+ }
+}
