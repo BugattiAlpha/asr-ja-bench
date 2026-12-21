@@ -88,6 +88,16 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    # faster-whisper（CTranslate2）を GPU で動かすには CUDA 12 の cuBLAS と cuDNN 9 が要る。
+    # ctranslate2 の配布物には cudnn64_9.dll しか入っておらず、cuBLAS と cuDNN のほかの DLL は、
+    # このリポジトリの環境では PyTorch（torch\lib）のものが読まれている（2026-12-21 実測。
+    # CUDA Toolkit を PATH から外しても動いた）。torch を import すると Windows では torch\lib が
+    # DLL の探索先に入る。ctranslate2 も内部で torch を import するが、その作りに頼らないよう先に読む。
+    # torch の無い環境では、cuBLAS と cuDNN 9 を別に入れて PATH を通す（README）。
+    try:
+        import torch  # noqa: F401
+    except ImportError:
+        pass
     from faster_whisper import WhisperModel
 
     os.makedirs(args.outdir, exist_ok=True)

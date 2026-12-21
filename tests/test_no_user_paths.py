@@ -18,36 +18,53 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # このファイル自身が引っかからないよう、パターンは部品から組み立てる
 _SEP = r"[\\/]+"
-_STOP = r"(?:username|<|\{|%|\$)"
-# Windows: ドライブ名つき・大文字小文字を区別しない。共有のフォルダは除く
+# 名前がそこで終わる（文字・数字・「.」「-」が続かない）ことを表す。public.backup や username2 は別の名前
+_END = r"(?![\w.\-])"
+# 伏せ字（username ちょうど）と、変数・プレースホルダ（<名前>・{x}・%X%・$X）は除く
+_STOP = r"(?:username" + _END + r"|<|\{|%|\$)"
+# Windows: ドライブ名つき・大文字小文字を区別しない。共有のフォルダ（名前ちょうど）は除く
 # ユーザー名は文字か数字で始まるもの（「。」などの記号で始まる並びは名前とみなさない）
 WIN_HOME = re.compile(
     r"(?i)\b[a-z]:" + _SEP + "users" + _SEP
-    + r"(?!(?:public|default|default user|all users)(?!\w)|" + _STOP + r")\w[^\\/\s\"'`]*"
+    + r"(?!(?:public|default|default user|all users)" + _END + "|" + _STOP + r")\w[^\\/\s\"'`]*"
 )
-# macOS・Linux: 大文字小文字を区別する（/Users/ と /home/。Web の /users/ は対象外）。共有のフォルダは除く
-UNIX_HOME = re.compile(
-    r"(?<![\w.])/(?:Users|home)/(?!Shared(?!\w)|" + _STOP + r")\w[^/\s\"'`]*"
-)
+# macOS・Linux: 大文字小文字を区別する（Web の /users/ は対象外）。共有の /Users/Shared は macOS だけの例外
+MAC_HOME = re.compile(r"(?<![\w.])/Users/(?!Shared" + _END + "|" + _STOP + r")\w[^/\s\"'`]*")
+LINUX_HOME = re.compile(r"(?<![\w.])/home/(?!" + _STOP + r")\w[^/\s\"'`]*")
 
 
 def has_home_path(line: str) -> bool:
-    return bool(WIN_HOME.search(line) or UNIX_HOME.search(line))
+    return bool(WIN_HOME.search(line) or MAC_HOME.search(line) or LINUX_HOME.search(line))
+
+
+def _printable_ratio(text: str) -> float:
+    return sum(ch.isprintable() or ch in "\r\n\t" for ch in text) / max(1, len(text))
 
 
 def decode_text(data: bytes) -> str | None:
-    """テキストなら文字列にする。UTF-16（BOM あり・なし）も読む。バイナリなら None。"""
+    """テキストなら文字列にする。UTF-16（BOM あり・なし）も読む。バイナリなら None。
+
+    BOM の無い UTF-16 は、NUL の割合や位置では決めない。日本語が多いと NUL は ASCII の文字のぶんしか
+    無く、「一」（U+4E00）のように下位バイトが 0 の文字は反対側にも NUL を作るため。LE と BE の両方で
+    読んでみて、読める文字の割合が高いほうを採る。どちらも 95% に届かなければバイナリとみなす
+    （バイナリや逆の並びで読んだ日本語は、対にならない代用文字や私用領域の文字だらけになる）。
+    """
     if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         return data.decode("utf-16", errors="replace")
-    if b"\x00" in data:
-        odd = data[1::2].count(0) / max(1, len(data) // 2)
-        even = data[0::2].count(0) / max(1, len(data) // 2)
-        if odd > 0.3 and even < 0.05:
-            return data.decode("utf-16-le", errors="replace")
-        if even > 0.3 and odd < 0.05:
-            return data.decode("utf-16-be", errors="replace")
+    if b"\x00" not in data:
+        return data.decode("utf-8", errors="replace")
+    if len(data) % 2:
         return None
-    return data.decode("utf-8", errors="replace")
+    best, best_ratio = None, 0.0
+    for enc in ("utf-16-le", "utf-16-be"):
+        try:
+            text = data.decode(enc)
+        except UnicodeDecodeError:
+            continue
+        ratio = _printable_ratio(text)
+        if ratio > best_ratio:
+            best, best_ratio = text, ratio
+    return best if best_ratio >= 0.95 else None
 
 
 def _tracked_files():
@@ -63,16 +80,25 @@ def _tracked_files():
     return [os.path.join(ROOT, p) for p in out.decode("utf-8").split("\0") if p]
 
 
-def _files():
-    tracked = _tracked_files()
-    if tracked is not None:
+# git が使えないとき（ソースの zip など）に見る場所。公開しているフォルダだけにする。
+# 仮想環境・出力先（data/outputs など）・録音由来の手元のデータは、追跡していないので見ない。
+FALLBACK_DIRS = ["scripts", "tests", ".github", "claudedocs", "data/testset", "data/results"]
+
+
+def _files(tracked=None):
+    tracked = _tracked_files() if tracked is None else tracked
+    if tracked:
         yield from (p for p in tracked if os.path.isfile(p))
         return
-    # git が使えないときは、隠しフォルダ・仮想環境・キャッシュを除いて全部を見る
-    for dirpath, dirnames, names in os.walk(ROOT):
-        dirnames[:] = [d for d in dirnames if not d.startswith(".") and d != "__pycache__"]
-        for n in names:
-            yield os.path.join(dirpath, n)
+    for name in os.listdir(ROOT):
+        p = os.path.join(ROOT, name)
+        if os.path.isfile(p):
+            yield p
+    for d in FALLBACK_DIRS:
+        for dirpath, dirnames, names in os.walk(os.path.join(ROOT, d)):
+            dirnames[:] = [x for x in dirnames if x != "__pycache__"]
+            for n in names:
+                yield os.path.join(dirpath, n)
 
 
 def test_pattern_catches_the_shapes_it_should():
@@ -83,6 +109,9 @@ def test_pattern_catches_the_shapes_it_should():
           "C:\\Users\\Public\\Documents", "C:\\Users\\Default\\x", "/Users/Shared/x", "/users/settings",
           "https://example.com/users/" + who, "C:\\Users\\Public・", "/home/。"]
     bad += ["C:\\Users\\" + "Public" + "ity\\x", "/Users/" + "Shared" + "user/x"]  # 共有名で始まるだけの個人名は拾う
+    # 伏せ字・共有名に何かが続く名前と、Linux のホームの Shared という名前は、個人のフォルダとして拾う
+    bad += ["/home/" + "username" + "2/x", "C:\\Users\\" + "public" + ".backup\\x", "/home/" + "Shared" + "/x",
+            "C:\\Users\\" + "username" + ".old\\x"]
     assert all(has_home_path(s) for s in bad), [s for s in bad if not has_home_path(s)]
     assert not any(has_home_path(s) for s in ok), [s for s in ok if has_home_path(s)]
 
@@ -92,6 +121,17 @@ def test_utf16_text_is_read_and_binary_is_skipped():
     assert has_home_path(decode_text(codecs.BOM_UTF16_LE + line.encode("utf-16-le")) or "")
     assert has_home_path(decode_text(line.encode("utf-16-le")) or "")
     assert decode_text(bytes(range(256)) * 4) is None
+    # BOM の無い、日本語が多い UTF-16（NUL は ASCII のぶんだけ）も読む
+    ja = "日本語の文章がしばらく続いたあとに、パスが一つだけ出てくる。" * 8 + line
+    for enc in ("utf-16-le", "utf-16-be"):
+        assert has_home_path(decode_text(ja.encode(enc)) or ""), enc
+
+
+def test_fallback_without_git_skips_untracked_places():
+    # git が使えないときは、仮想環境や出力先を見ない
+    rel = {os.path.relpath(p, ROOT).replace(os.sep, "/") for p in _files(tracked=[])}
+    assert "README.md" in rel and "scripts/run_whisper.py" in rel
+    assert not any(p.startswith((".venv", "data/outputs", "data/mictest", "data/speed_results")) for p in rel)
 
 
 def test_tracked_files_are_all_inspected():

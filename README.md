@@ -19,9 +19,11 @@
 - Windows / CUDA GPU（RTX 2070 SUPER・VRAM 8GB で動作を確認）
 - Python 3.12、[uv](https://github.com/astral-sh/uv)
 - ffmpeg / ffprobe（PATH に通っていること）
-- faster-whisper を GPU で動かすなら、CUDA 12 の cuBLAS と cuDNN 9
+- faster-whisper を GPU で動かすには、CUDA 12 の cuBLAS と cuDNN 9 が要る
   （[faster-whisper の README](https://github.com/SYSTRAN/faster-whisper#gpu)）。
-  筆者の環境では、cuDNN 9 は ctranslate2 4.8.1 の配布物に同梱され、cuBLAS は CUDA Toolkit 12.6 と PyTorch に入っていた
+  このリポジトリの環境（`uv sync`）では CUDA 12.6 版の PyTorch が入り、`run_whisper.py` は先に torch を読み込むので、
+  cuBLAS と cuDNN は `torch\lib` のものが使われる。CUDA Toolkit を PATH から外しても動いた（2026-12-21・Windows）。
+  torch の無い環境では、cuBLAS と cuDNN 9 を別に入れて PATH を通す（無いと `cublas64_12.dll is not found` で止まった）
 - 音声合成を使う場合は [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)（MIT）
 
 Irodori-TTS と、実録音の評価に使う録音アプリ（mic_test_recorder）は、既定ではこのリポジトリと
@@ -192,6 +194,14 @@ CUDA チャンネルを上げても **CER は変わらなかった**（合成音
 
 モデルは `HF_HOME` のキャッシュへ落ちる。faster-whisper のモデルだけ別の場所に置くなら、環境変数 `FASTER_WHISPER_CACHE` で指定する
 （`run_whisper.py` の `download_root` に渡る）。
+
+**2026-12-21 より前の版を使っていた場合**: 以前の `run_whisper.py` は、モデルを `E:\ModelCache\faster-whisper` に
+決め打ちで保存していた。そこにだけモデルがあると、いまの版は見つけられずに取り直す（`HF_HUB_OFFLINE=1` のときは失敗する）。
+取り直さずに使い続けるなら、その場所を指定してから流す。
+
+```powershell
+$env:FASTER_WHISPER_CACHE = "E:\ModelCache\faster-whisper"
+```
 
 ## NeMo を Windows に入れるとき詰まるところ
 
