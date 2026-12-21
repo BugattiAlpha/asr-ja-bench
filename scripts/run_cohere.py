@@ -45,23 +45,68 @@ def tag_for(config: str, dtype: str, tag: str | None) -> str:
     return config if dtype == "auto" else f"{config}-{dtype}"
 
 
-def main() -> int:
+def _int_at_least(low: int):
+    def conv(s: str) -> int:
+        v = int(s)
+        if v < low:
+            raise argparse.ArgumentTypeError(f"{low} 以上の整数を渡す（{s} は使えない）")
+        return v
+    return conv
+
+
+def check_inputs(paths: list[str], info=None) -> list[tuple[str, str, float]]:
+    """モデルを読む前に、全部の音声を (パス, 出力名に使う名前, 秒数) にする。
+
+    - 出力名はファイル名（拡張子なし）だけで作るので、別のフォルダでも同じ名前の音声が2つあると
+      後の結果で先の結果が上書きされる。その場合は止める。
+    - 長さは soundfile で読む。m4a など soundfile が読めない形式は、Transcribe 2 のプロセッサも
+      （torchcodec と FFmpeg が無いと）読めないので、wav への変換を案内して止める（2026-12-21 実測）。
+    """
+    if info is None:
+        import soundfile as sf
+        info = sf.info
+    seen: dict[str, str] = {}
+    out = []
+    for path in paths:
+        stem = os.path.splitext(os.path.basename(path))[0]
+        if stem in seen:
+            raise ValueError(f"同じ名前の音声が2つある（出力が上書きされる）: {seen[stem]} と {path}。"
+                             "ファイル名を変えるか、別々に実行して --outdir を分ける")
+        seen[stem] = path
+        try:
+            duration = float(info(path).duration)
+        except Exception as e:  # noqa: BLE001  形式・存在しないなど、理由はそのまま添える
+            raise ValueError(f"{path} を読めない（{e}）。m4a・mp4 などは "
+                             f"ffmpeg -i \"{path}\" -ar 16000 -ac 1 \"{stem}.wav\" で wav に変換してから渡す") from e
+        out.append((path, stem, duration))
+    return out
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("audio", nargs="+", help="音声ファイル（複数可・モデルは1回だけ読む）")
     parser.add_argument("--config", default="cohere2", choices=sorted(MODELS))
     parser.add_argument("--dtype", default="auto", choices=DTYPES,
                         help="auto はモデルカードの例と同じく指定しない（配布形式の BF16 で読まれる）")
-    parser.add_argument("--runs", type=int, default=1)
-    parser.add_argument("--run-offset", type=int, default=0,
+    parser.add_argument("--runs", type=_int_at_least(1), default=1)
+    parser.add_argument("--run-offset", type=_int_at_least(0), default=0,
                         help="出力の run 番号の開始位置-1。プロセスを分けて計測するときに使う")
     parser.add_argument("--outdir", default="data/outputs")
     parser.add_argument("--tag", default=None, help="出力ファイル名の識別子（既定は config と dtype から作る）")
-    parser.add_argument("--num-beams", type=int, default=None,
+    parser.add_argument("--num-beams", type=_int_at_least(1), default=None,
                         help="generate に渡すビーム数。既定はモデルカードどおり greedy（渡さない）。"
                              "Whisper 側（beam_size=5）とそろえて比べるときに 5 を渡す")
-    args = parser.parse_args()
+    return parser.parse_args(argv)
 
-    import soundfile as sf
+
+def main() -> int:
+    args = parse_args()
+    try:
+        inputs_checked = check_inputs(args.audio)
+    except ValueError as e:
+        print(f"エラー: {e}", file=sys.stderr)
+        return 2
+
     import torch
     from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
@@ -88,9 +133,7 @@ def main() -> int:
     model = AutoModelForSpeechSeq2Seq.from_pretrained(model_id, **load_kwargs)
     print(f"  読み込んだ dtype: {model.dtype} / device: {model.device}")
 
-    for audio in args.audio:
-        stem = os.path.splitext(os.path.basename(audio))[0]
-        audio_sec = float(sf.info(audio).duration)
+    for audio, stem, audio_sec in inputs_checked:
         print(f"=== {stem} ===")
         for i in range(1, args.runs + 1):
             run = i + args.run_offset
