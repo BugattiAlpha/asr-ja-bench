@@ -29,8 +29,9 @@ WIN_HOME = re.compile(
     + r"(?!(?:public|default|default user|all users)" + _END + "|" + _STOP + r")\w[^\\/\s\"'`]*"
 )
 # macOS・Linux: 大文字小文字を区別する（Web の /users/ は対象外）。共有の /Users/Shared は macOS だけの例外
-MAC_HOME = re.compile(r"(?<![\w.])/Users/(?!Shared" + _END + "|" + _STOP + r")\w[^/\s\"'`]*")
-LINUX_HOME = re.compile(r"(?<![\w.])/home/(?!" + _STOP + r")\w[^/\s\"'`]*")
+# 直前が「:」のもの（C:/Users/... のようにスラッシュで書いた Windows のパス）は Windows の形で見るので除く
+MAC_HOME = re.compile(r"(?<![\w.:])/Users/(?!Shared" + _END + "|" + _STOP + r")\w[^/\s\"'`]*")
+LINUX_HOME = re.compile(r"(?<![\w.:])/home/(?!" + _STOP + r")\w[^/\s\"'`]*")
 
 
 def has_home_path(line: str) -> bool:
@@ -55,16 +56,19 @@ def decode_text(data: bytes) -> str | None:
         return data.decode("utf-8", errors="replace")
     if len(data) % 2:
         return None
-    best, best_ratio = None, 0.0
-    for enc in ("utf-16-le", "utf-16-be"):
+    # 同点（ASCII だけのファイルは、逆の並びで読んでも読める文字になる）のときは、NUL の位置で決める。
+    # UTF-16LE なら ASCII の文字の NUL は奇数番目、BE なら偶数番目に並ぶ
+    odd, even = data[1::2].count(0), data[0::2].count(0)
+    best, best_key = None, (0.0, 0)
+    for enc, parity in (("utf-16-le", odd - even), ("utf-16-be", even - odd)):
         try:
             text = data.decode(enc)
         except UnicodeDecodeError:
             continue
-        ratio = _printable_ratio(text)
-        if ratio > best_ratio:
-            best, best_ratio = text, ratio
-    return best if best_ratio >= 0.95 else None
+        key = (_printable_ratio(text), parity)
+        if best is None or key > best_key:
+            best, best_key = text, key
+    return best if best is not None and best_key[0] >= 0.95 else None
 
 
 def _tracked_files():
@@ -107,7 +111,8 @@ def test_pattern_catches_the_shapes_it_should():
            "C:\\Users\\" + who]
     ok = ["C:\\Users\\username\\x", "/home/username/x", "%USERPROFILE%\\x", "~/x", "data/users.json",
           "C:\\Users\\Public\\Documents", "C:\\Users\\Default\\x", "/Users/Shared/x", "/users/settings",
-          "https://example.com/users/" + who, "C:\\Users\\Public・", "/home/。"]
+          "https://example.com/users/" + who, "C:\\Users\\Public・", "/home/。",
+          "C:/Users/" + "Public" + "/Documents", "c:/users/default/x"]  # スラッシュで書いた Windows の共有フォルダ
     bad += ["C:\\Users\\" + "Public" + "ity\\x", "/Users/" + "Shared" + "user/x"]  # 共有名で始まるだけの個人名は拾う
     # 伏せ字・共有名に何かが続く名前と、Linux のホームの Shared という名前は、個人のフォルダとして拾う
     bad += ["/home/" + "username" + "2/x", "C:\\Users\\" + "public" + ".backup\\x", "/home/" + "Shared" + "/x",
@@ -125,6 +130,10 @@ def test_utf16_text_is_read_and_binary_is_skipped():
     ja = "日本語の文章がしばらく続いたあとに、パスが一つだけ出てくる。" * 8 + line
     for enc in ("utf-16-le", "utf-16-be"):
         assert has_home_path(decode_text(ja.encode(enc)) or ""), enc
+    # ASCII だけの UTF-16 は LE・BE のどちらで読んでも読める文字になるので、NUL の位置で決める
+    ascii_only = "C:/Users/" + "example" + "/x"  # 改行を入れると逆の並びで読めない文字ができて同点にならない
+    for enc in ("utf-16-le", "utf-16-be"):
+        assert has_home_path(decode_text(ascii_only.encode(enc)) or ""), "ASCII " + enc
 
 
 def test_fallback_without_git_skips_untracked_places():

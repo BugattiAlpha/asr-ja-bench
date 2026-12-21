@@ -107,7 +107,10 @@ uv pip install --python .venv-transcribe2\Scripts\python.exe "transformers[audio
 
 ```powershell
 .venv-transcribe2\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from cer import cer; print(cer(open(sys.argv[1], encoding='utf-8').read(), open(sys.argv[2], encoding='utf-8').read()))" 正解.txt data\outputs\録音__cohere2__run1.txt
+.venv-transcribe2\Scripts\python.exe -c "import sys; sys.path.insert(0, 'scripts'); from cer import cer; print(cer(open(sys.argv[1], encoding='utf-8').read(), open(sys.argv[2], encoding='utf-8').read()))" 正解.txt data\outputs\録音__whisper__run1.txt
 ```
+
+1行目が Transcribe 2、2行目が Whisper（large-v3）の誤りの率。
 
 ### 気をつけること
 
@@ -146,7 +149,8 @@ uv pip install --python .venv-transcribe2\Scripts\python.exe "transformers[audio
 |---|---|
 | `scripts/make_test_audio.py` | 正解付きテスト音声の生成（`--engine irodori\|sapi`）|
 | `scripts/run_parakeet.py` | NeMo で文字起こし。txt / srt / json を出力 |
-| `scripts/run_whisper.py` | faster-whisper で文字起こし。`--vad` で VAD フィルタ |
+| `scripts/run_whisper.py` | faster-whisper で文字起こし。`--vad` で VAD フィルタ。`--chunk-length` は 1〜30（30 秒より長い窓は faster-whisper 1.2.1 が先頭 30 秒しか見ず、残りを飛ばすため）。同じ名前の音声・1 未満の `--runs` はモデルを読む前に止める |
+| `scripts/cli_checks.py` | `run_whisper.py`・`run_cohere.py` 共通の引数と入力の検査 |
 | `scripts/run_cohere.py` | Cohere Transcribe 2 / Nano で文字起こし（専用の仮想環境で動かす）|
 | `scripts/report_real.py` | 実録音の結果を設定ごとに集計（誤り文字数・CER・実行ごとの揺れ）|
 | `scripts/report_speed.py` | 1プロセス1回で測った時間の集計（中央値・開きの警告）|

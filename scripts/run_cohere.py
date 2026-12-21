@@ -38,21 +38,13 @@ MIN_SEC = 0.1  # これより短い音声は止める（check_inputs の説明�
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from run_parakeet import to_srt  # noqa: E402  同じ srt 整形を使う（NeMo は main の中でだけ読む）
+from cli_checks import int_in_range, unique_stems  # noqa: E402  run_whisper.py と同じ検査
 
 
 def tag_for(config: str, dtype: str, tag: str | None) -> str:
     if tag:
         return tag
     return config if dtype == "auto" else f"{config}-{dtype}"
-
-
-def _int_at_least(low: int):
-    def conv(s: str) -> int:
-        v = int(s)
-        if v < low:
-            raise argparse.ArgumentTypeError(f"{low} 以上の整数を渡す（{s} は使えない）")
-        return v
-    return conv
 
 
 def check_inputs(paths: list[str], info=None) -> list[tuple[str, str, float]]:
@@ -69,15 +61,8 @@ def check_inputs(paths: list[str], info=None) -> list[tuple[str, str, float]]:
     if info is None:
         import soundfile as sf
         info = sf.info
-    seen: dict[str, str] = {}
     out = []
-    for path in paths:
-        stem = os.path.splitext(os.path.basename(path))[0]
-        key = stem.casefold()
-        if key in seen:
-            raise ValueError(f"同じ名前の音声が2つある（大文字と小文字の違いだけでも、出力が上書きされる）: "
-                             f"{seen[key]} と {path}。ファイル名を変えるか、別々に実行して --outdir を分ける")
-        seen[key] = path
+    for path, stem in unique_stems(paths):
         try:
             duration = float(info(path).duration)
         except Exception as e:  # noqa: BLE001  形式・存在しないなど、理由はそのまま添える
@@ -102,12 +87,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--config", default="cohere2", choices=sorted(MODELS))
     parser.add_argument("--dtype", default="auto", choices=DTYPES,
                         help="auto はモデルカードの例と同じく指定しない（配布形式の BF16 で読まれる）")
-    parser.add_argument("--runs", type=_int_at_least(1), default=1)
-    parser.add_argument("--run-offset", type=_int_at_least(0), default=0,
+    parser.add_argument("--runs", type=int_in_range(1), default=1)
+    parser.add_argument("--run-offset", type=int_in_range(0), default=0,
                         help="出力の run 番号の開始位置-1。プロセスを分けて計測するときに使う")
     parser.add_argument("--outdir", default="data/outputs")
     parser.add_argument("--tag", default=None, help="出力ファイル名の識別子（既定は config と dtype から作る）")
-    parser.add_argument("--num-beams", type=_int_at_least(1), default=None,
+    parser.add_argument("--num-beams", type=int_in_range(1), default=None,
                         help="generate に渡すビーム数。既定はモデルカードどおり greedy（渡さない）。"
                              "Whisper 側（beam_size=5）とそろえて比べるときに 5 を渡す")
     return parser.parse_args(argv)

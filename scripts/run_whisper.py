@@ -65,28 +65,40 @@ HALLUCINATION_PARAMS = {
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from run_parakeet import to_srt  # noqa: E402  同じ srt 整形を使う
+from cli_checks import int_in_range, unique_stems  # noqa: E402  run_cohere.py と同じ検査
 
 
-def main() -> int:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("audio", nargs="+", help="音声ファイル（複数可・モデルは1回だけ読む）")
     parser.add_argument("--config", default="whisper", choices=sorted(MODELS))
-    parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--runs", type=int_in_range(1), default=1)
     parser.add_argument(
-        "--run-offset", type=int, default=0,
+        "--run-offset", type=int_in_range(0), default=0,
         help="出力の run 番号の開始位置-1。プロセスを分けて計測するときに使う",
     )
     parser.add_argument("--vad", action="store_true", help="VAD フィルタを有効にする")
     parser.add_argument("--outdir", default="data/outputs")
+    # ⚠️ 30 秒より長い窓は受け付けない。faster-whisper 1.2.1 は窓を長くしても Whisper のエンコーダに
+    #    先頭 30 秒しか渡さず、窓のぶんだけ進むので、残りを黙って飛ばす（Codex レビュー 2026-12-21）。
     parser.add_argument(
-        "--chunk-length", type=int, default=None,
-        help="分割窓の秒数。既定はモデルごとの推奨値（kotoba は 15、他は 30）",
+        "--chunk-length", type=int_in_range(1, 30), default=None,
+        help="分割窓の秒数（1〜30）。既定はモデルごとの推奨値（kotoba は 15、他は 30）",
     )
     parser.add_argument(
         "--tag", default=None,
         help="出力ファイル名の識別子。既定は --config の値（設定違いを別名で残すときに使う）",
     )
-    args = parser.parse_args()
+    return parser.parse_args(argv)
+
+
+def main() -> int:
+    args = parse_args()
+    try:
+        inputs = unique_stems(args.audio)
+    except ValueError as e:
+        print(f"エラー: {e}", file=sys.stderr)
+        return 2
 
     # faster-whisper（CTranslate2）を GPU で動かすには CUDA 12 の cuBLAS と cuDNN 9 が要る。
     # ctranslate2 の配布物には cudnn64_9.dll しか入っておらず、cuBLAS と cuDNN のほかの DLL は、
@@ -117,8 +129,7 @@ def main() -> int:
     if not word_timestamps:
         print(f"  （{args.config} は単語タイムスタンプ非対応のため無効化して実行する）")
 
-    for audio in args.audio:
-        stem = os.path.splitext(os.path.basename(audio))[0]
+    for audio, stem in inputs:
         print(f"=== {stem} ===")
         transcribe_runs(
             model, audio, stem, tag, model_id, word_timestamps, chunk_length, args
