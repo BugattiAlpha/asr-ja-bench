@@ -19,6 +19,9 @@
 - Windows / CUDA GPU（RTX 2070 SUPER・VRAM 8GB で動作を確認）
 - Python 3.12、[uv](https://github.com/astral-sh/uv)
 - ffmpeg / ffprobe（PATH に通っていること）
+- faster-whisper を GPU で動かすなら、CUDA 12 の cuBLAS と cuDNN 9
+  （[faster-whisper の README](https://github.com/SYSTRAN/faster-whisper#gpu)）。
+  筆者の環境では、cuDNN 9 は ctranslate2 4.8.1 の配布物に同梱され、cuBLAS は CUDA Toolkit 12.6 と PyTorch に入っていた
 - 音声合成を使う場合は [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)（MIT）
 
 Irodori-TTS と、実録音の評価に使う録音アプリ（mic_test_recorder）は、既定ではこのリポジトリと
@@ -187,7 +190,8 @@ CUDA チャンネルを上げても **CER は変わらなかった**（合成音
 揺れるもので、新環境も同じ帯に収まる）。速度は parakeet だけ約16%速くなり
 （同日・同条件で 1.01秒 → 0.87秒）、CTranslate2 で動く whisper 系3つは変わらない。
 
-モデルは `HF_HOME` のキャッシュへ落ちる。
+モデルは `HF_HOME` のキャッシュへ落ちる。faster-whisper のモデルだけ別の場所に置くなら、環境変数 `FASTER_WHISPER_CACHE` で指定する
+（`run_whisper.py` の `download_root` に渡る）。
 
 ## NeMo を Windows に入れるとき詰まるところ
 

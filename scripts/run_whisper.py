@@ -50,7 +50,10 @@ CHUNK_LENGTH = {"kotoba": 15}
 #    このスクリプトは1プロセス1設定なので問題にならないが、対話的に比較するときは
 #    モデルを作り直すこと。
 
-CACHE_DIR = r"E:\ModelCache\faster-whisper"
+# モデルの保存先。既定（None）は Hugging Face の標準のキャッシュ（HF_HOME / HF_HUB_CACHE）。
+# 別の場所に置くときは環境変数 FASTER_WHISPER_CACHE で指定する。
+# （2026-12-21 まで筆者の PC の E: ドライブを直に書いていて、E: の無い PC では動かなかった）
+CACHE_DIR = os.environ.get("FASTER_WHISPER_CACHE") or None
 
 # whisper_mcp/src/whisper_mcp/engine.py と同じ値
 HALLUCINATION_PARAMS = {
