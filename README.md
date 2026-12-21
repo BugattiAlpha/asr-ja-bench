@@ -119,7 +119,12 @@ uv pip install --python .venv-transcribe2\Scripts\python.exe "transformers[audio
   | 最大確保量 | 4,348MiB | 4,587MiB | 5,393MiB | 6,641MiB |
 
   GPU 全体ではこれにほかのアプリのぶんが乗る。VRAM 8GB なら、長い録音は数分ずつに切ってから渡す。
-- 同じファイル名（拡張子を除く）の音声を2つ渡すと、出力が上書きされるので止める。`--runs`・`--num-beams` は1以上、`--run-offset` は0以上。
+- モデルを読む前に、次の場合は止める。
+  - 同じファイル名（拡張子を除く）の音声が2つある。出力が上書きされるため。Windows のフォルダは大文字と小文字を区別しないので、`Test.wav` と `test.flac` も同じ名前として扱う
+  - 0.1秒より短い音声（0.01秒の音声ではプロセッサの特徴量に NaN が出た）
+  - CUDA の GPU が使えない（VRAM の計測に `torch.cuda` を使う）
+  - `--runs`・`--num-beams` が1未満、`--run-offset` が0未満
+- 時間と VRAM を記事の条件で測るなら、1プロセス1回（`--runs 1`）で流す。
 
 ## スクリプト
 

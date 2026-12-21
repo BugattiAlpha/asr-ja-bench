@@ -21,6 +21,10 @@ import run_cohere as rc  # noqa: E402
 def fake_info(path):
     if path.endswith(".m4a"):
         raise RuntimeError("Format not recognised.")
+    if "short" in path:
+        return SimpleNamespace(duration=0.01)
+    if "empty" in path:
+        return SimpleNamespace(duration=0.0)
     return SimpleNamespace(duration=12.5)
 
 
@@ -44,6 +48,25 @@ def test_good_numbers_pass():
 def test_same_name_inputs_are_rejected():
     with pytest.raises(ValueError, match="同じ名前"):
         rc.check_inputs([os.path.join("left", "test.wav"), os.path.join("right", "test.wav")], info=fake_info)
+
+
+def test_names_differing_only_in_case_are_rejected():
+    # Windows のフォルダは大文字と小文字を区別しないので、Test__… と test__… は同じファイルになる
+    with pytest.raises(ValueError, match="同じ名前"):
+        rc.check_inputs([os.path.join("a", "Test.wav"), os.path.join("b", "test.flac")], info=fake_info)
+
+
+@pytest.mark.parametrize("name", ["empty.wav", "short.wav"])
+def test_too_short_audio_is_rejected(name):
+    with pytest.raises(ValueError, match="短すぎる"):
+        rc.check_inputs([name], info=fake_info)
+
+
+def test_missing_cuda_is_reported_before_loading():
+    no_gpu = SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False))
+    with pytest.raises(RuntimeError, match="CUDA"):
+        rc.require_cuda(no_gpu)
+    rc.require_cuda(SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True)))
 
 
 def test_unreadable_format_names_the_file_and_ffmpeg():

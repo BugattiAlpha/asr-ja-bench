@@ -34,6 +34,7 @@ MODELS = {
 }
 
 DTYPES = ("auto", "bf16", "fp16", "fp32")
+MIN_SEC = 0.1  # これより短い音声は止める（check_inputs の説明）
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from run_parakeet import to_srt  # noqa: E402  同じ srt 整形を使う（NeMo は main の中でだけ読む）
@@ -58,7 +59,10 @@ def check_inputs(paths: list[str], info=None) -> list[tuple[str, str, float]]:
     """モデルを読む前に、全部の音声を (パス, 出力名に使う名前, 秒数) にする。
 
     - 出力名はファイル名（拡張子なし）だけで作るので、別のフォルダでも同じ名前の音声が2つあると
-      後の結果で先の結果が上書きされる。その場合は止める。
+      後の結果で先の結果が上書きされる。その場合は止める。Windows のフォルダは大文字と小文字を
+      区別しないので、Test.wav と test.flac も同じ名前として扱う。
+    - MIN_SEC 秒より短い音声は止める。0.01 秒の音声では Transcribe 2 のプロセッサの特徴量に NaN・inf が出た
+      （0.05 秒以上は有限。2026-12-21 実測・transformers 5.27.1）。
     - 長さは soundfile で読む。m4a など soundfile が読めない形式は、Transcribe 2 のプロセッサも
       （torchcodec と FFmpeg が無いと）読めないので、wav への変換を案内して止める（2026-12-21 実測）。
     """
@@ -69,17 +73,27 @@ def check_inputs(paths: list[str], info=None) -> list[tuple[str, str, float]]:
     out = []
     for path in paths:
         stem = os.path.splitext(os.path.basename(path))[0]
-        if stem in seen:
-            raise ValueError(f"同じ名前の音声が2つある（出力が上書きされる）: {seen[stem]} と {path}。"
-                             "ファイル名を変えるか、別々に実行して --outdir を分ける")
-        seen[stem] = path
+        key = stem.casefold()
+        if key in seen:
+            raise ValueError(f"同じ名前の音声が2つある（大文字と小文字の違いだけでも、出力が上書きされる）: "
+                             f"{seen[key]} と {path}。ファイル名を変えるか、別々に実行して --outdir を分ける")
+        seen[key] = path
         try:
             duration = float(info(path).duration)
         except Exception as e:  # noqa: BLE001  形式・存在しないなど、理由はそのまま添える
             raise ValueError(f"{path} を読めない（{e}）。m4a・mp4 などは "
                              f"ffmpeg -i \"{path}\" -ar 16000 -ac 1 \"{stem}.wav\" で wav に変換してから渡す") from e
+        if duration < MIN_SEC:
+            raise ValueError(f"{path} は短すぎる（{duration:.3f}秒）。{MIN_SEC}秒以上の音声を渡す")
         out.append((path, stem, duration))
     return out
+
+
+def require_cuda(torch_mod) -> None:
+    """VRAM の計測に torch.cuda を使うので、GPU が無ければモデルを読む前に止める。"""
+    if not torch_mod.cuda.is_available():
+        raise RuntimeError("CUDA の GPU が見つからない。CUDA 版の torch が入っているか"
+                           "（torch.cuda.is_available() が True になるか）を確かめる")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -108,6 +122,11 @@ def main() -> int:
         return 2
 
     import torch
+    try:
+        require_cuda(torch)
+    except RuntimeError as e:
+        print(f"エラー: {e}", file=sys.stderr)
+        return 2
     from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
     os.makedirs(args.outdir, exist_ok=True)
@@ -149,6 +168,9 @@ def main() -> int:
             )[0]
             elapsed = time.perf_counter() - started
             peak_mb = torch.cuda.max_memory_allocated() / 2**20
+            # 次の回・次の音声の入力を GPU に載せる前に、この回の入力と出力を手放す
+            # （残したままだと、次の回の転送中に2回分が同時に載る）
+            del inputs, outputs
             text = text.strip()
             segments = [{"start": 0.0, "end": round(audio_sec, 3), "text": text}]
 
