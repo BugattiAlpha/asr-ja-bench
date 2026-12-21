@@ -18,7 +18,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cer import cer, to_reading  # noqa: E402
 
-SCRIPT_JSON = r"C:\Users\Cooliris\MY_Work_Space\mic_test_recorder\script.json"
+# 録音アプリ mic_test_recorder のフォルダ。既定は、このリポジトリと同じフォルダに並べて置いた場所。
+# 別の場所に置いたときは環境変数 MIC_TEST_RECORDER_DIR で指定する。
+# （個人のユーザー名が入る絶対パスは書かない。tests/test_no_user_paths.py が検査する）
+_REPO_PARENT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+MIC_TEST_DIR = os.environ.get("MIC_TEST_RECORDER_DIR") or os.path.join(_REPO_PARENT, "mic_test_recorder")
+SCRIPT_JSON = os.path.join(MIC_TEST_DIR, "script.json")
+RECORDINGS_DIR = os.path.join(MIC_TEST_DIR, "recordings")
 
 # 長音「あーーーーー」や「「あ」…「あ」」は文章ではなく音の試験で、
 # 書き起こしの正解を定義できない。全体CERからは外し、別枠で中身を見る。

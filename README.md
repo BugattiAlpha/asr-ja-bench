@@ -21,6 +21,14 @@
 - ffmpeg / ffprobe（PATH に通っていること）
 - 音声合成を使う場合は [Irodori-TTS](https://github.com/Aratako/Irodori-TTS)（MIT）
 
+Irodori-TTS と、実録音の評価に使う録音アプリ（mic_test_recorder）は、既定ではこのリポジトリと
+同じフォルダに並べて置いた `IrodoriTTS` / `mic_test_recorder` を見る。別の場所に置いたときは環境変数で指定する。
+
+```powershell
+$env:IRODORI_DIR = "D:\tools\IrodoriTTS"
+$env:MIC_TEST_RECORDER_DIR = "D:\tools\mic_test_recorder"
+```
+
 ```bash
 uv sync
 ```

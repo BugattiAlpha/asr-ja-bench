@@ -72,7 +72,11 @@ NOISE_FILTER = (
 )
 
 
-IRODORI_DIR = r"C:\Users\Cooliris\MY_Work_Space\IrodoriTTS"
+# Irodori-TTS を clone したフォルダ。既定は、このリポジトリと同じフォルダに並べて置いた IrodoriTTS。
+# 別の場所に置いたときは環境変数 IRODORI_DIR で指定する（個人のユーザー名が入る絶対パスは書かない）。
+IRODORI_DIR = os.environ.get("IRODORI_DIR") or os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "IrodoriTTS"
+)
 IRODORI_REF = os.path.join(IRODORI_DIR, "outputs", "asr_bench", "ref_voice.wav")
 IRODORI_BASE_REPO = "Aratako/Irodori-TTS-500M-v2"
 

@@ -137,7 +137,7 @@ def test_corrupted_bounds_are_rejected(tmp_path):
     import compare_mictest
 
     src = os.path.join(
-        r"C:\Users\Cooliris\MY_Work_Space\mic_test_recorder\recordings",
+        compare_mictest.RECORDINGS_DIR,
         "20260720_194031_15cm_BroadcastMic",
         "meta.json",
     )
